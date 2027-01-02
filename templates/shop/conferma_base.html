@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Ordine #{{ ordine.id }} Confermato — Kebab Shop Barletta{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-white min-h-screen flex flex-col justify-between">
+  <header class="border-b border-gray-800 px-6 py-4 flex items-center justify-between">
+    <div class="font-extrabold text-yellow-400 text-lg">🥙 Kebab Shop Barletta</div>
+    <a href="{% url 'menu' %}" class="bg-yellow-400 hover:bg-yellow-300 text-gray-950 font-bold px-4 py-2 rounded-lg text-sm transition">
+      📖 Menu
+    </a>
+  </header>
+
+  <main class="px-4 py-10 flex justify-center">
+    <div class="w-full max-w-lg bg-gray-900 border border-gray-800 rounded-2xl p-7 text-center shadow-2xl">
+      <div class="text-5xl mb-3">{% block icona %}🥙{% endblock %}</div>
+
+      <span class="inline-block text-xs font-bold uppercase tracking-wider px-3 py-1 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/60 mb-3">
+        {% block badge %}Pagamento confermato{% endblock %}
+      </span>
+
+      <h1 class="text-2xl font-extrabold text-yellow-400 mb-2">
+        {% block titolo %}Congratulazioni, {{ ordine.nome_cliente|default:"Cliente" }}!{% endblock %}
+      </h1>
+
+      <p class="text-gray-300 text-sm leading-relaxed mb-6">
+        {% block messaggio %}{% endblock %}
+      </p>
+
+      <div class="bg-gray-950/80 border border-gray-800 rounded-xl p-4 text-left text-sm space-y-2 mb-6">
+        <div class="flex justify-between">
+          <span class="text-gray-400">Ordine:</span>
+          <span class="font-semibold">#{{ ordine.id }}</span>
+        </div>
+        {% block dettagli_extra %}{% endblock %}
+        <div class="flex justify-between">
+          <span class="text-gray-400">Totale pagato:</span>
+          <span class="font-bold text-emerald-400">€{{ ordine.prezzo_totale }}</span>
+        </div>
+      </div>
+
+      <div class="bg-yellow-400/10 border border-yellow-400/30 rounded-xl p-3 text-xs text-yellow-200 mb-6">
+        {% block promo %}{% endblock %}
+      </div>
+
+      <div class="flex flex-col sm:flex-row gap-3">
+        <a href="{% url 'menu' %}" class="flex-1 bg-yellow-400 hover:bg-yellow-300 text-gray-950 font-extrabold py-3 rounded-xl transition">
+          Torna al Menu
+        </a>
+        {% if request.user.is_superuser or request.user.is_staff %}
+          <a href="{% url 'cucina_dashboard' %}" class="px-4 py-3 rounded-xl bg-gray-800 hover:bg-gray-700 text-sm font-semibold transition">
+            Vai in Cucina
+          </a>
+        {% endif %}
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-t border-gray-800 text-center text-xs text-gray-500 py-4">
+    Kebab Shop Barletta — Grazie per averci scelto.
+  </footer>
+</body>
+</html>

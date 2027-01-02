@@ -17,9 +17,15 @@
                 </h1>
                 <p class="text-xs sm:text-sm text-gray-400 mt-1">Panoramica incassi, metriche chiave e storico comande</p>
             </div>
-            <a href="{% url 'cucina_dashboard' %}" class="bg-yellow-500 hover:bg-yellow-400 text-gray-950 font-extrabold px-5 py-2.5 rounded-xl text-sm shadow-lg transition flex items-center gap-2">
-                ← Torna alla Cucina
-            </a>
+            <div class="flex flex-wrap items-center gap-3">
+                <a href="{% url 'cucina_dashboard' %}" class="bg-yellow-500 hover:bg-yellow-400 text-gray-950 font-extrabold px-5 py-2.5 rounded-xl text-sm shadow-lg transition flex items-center gap-2">
+                    ← Torna alla Cucina
+                </a>
+
+                <a href="{% url 'storico_registro' %}" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-bold text-emerald-300 bg-[#16382b] border border-[#22c55e] rounded-xl shadow-sm hover:bg-[#1f4a3a] transition duration-200">
+                    📜 Registro Storico Ordini
+                </a>
+            </div>
         </div>
 
         <!-- KPI GRID: Incassi per Periodo -->
@@ -163,15 +169,25 @@
             {% endif %}
         </div>
 
-        <!-- Registro Tutti gli Ordini -->
+        <!-- Registro Ordini di Oggi -->
         <div class="bg-gray-900 p-6 rounded-2xl border border-gray-800 shadow-lg">
-            <h2 class="text-base sm:text-lg font-bold text-gray-200 mb-4 flex items-center gap-2">
-                📋 Registro Tutti gli Ordini
-            </h2>
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div class="flex items-center gap-2.5">
+                    <h2 class="text-base sm:text-lg font-bold text-gray-200 flex items-center gap-2">
+                        📋 Registro Ordini di Oggi
+                    </h2>
+                    <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/40">
+                        {{ registro_ordini_oggi|length }} ordine{{ registro_ordini_oggi|length|pluralize }} oggi
+                    </span>
+                </div>
+                <a href="{% url 'storico_registro' %}" class="text-xs font-bold text-emerald-400 hover:text-emerald-300 underline">
+                    Apri storico completo →
+                </a>
+            </div>
             
             <!-- VISTA SCHEDE PER MOBILE -->
             <div class="block md:hidden space-y-3">
-                {% for ordine in ultimi_ordini %}
+                {% for ordine in registro_ordini_oggi %}
                 <div class="bg-gray-950 p-4 rounded-xl border border-gray-800 shadow flex justify-between items-center">
                     <div class="space-y-1">
                         <div class="flex items-center gap-2">
@@ -182,7 +198,7 @@
                         <p class="text-[11px] text-gray-500">📅 {{ ordine.creato_il|date:"d/m/Y H:i" }}</p>
                     </div>
                     <div class="text-right space-y-1">
-                        <p class="text-base font-black text-emerald-400">€ {{ ordine.prezzo_totale }}</p>
+                        <p class="text-base font-black text-emerald-400">€ {{ ordine.prezzo_totale|floatformat:2 }}</p>
                         {% if ordine.stato == 'completato' %}
                             <span class="inline-block text-[10px] uppercase font-black tracking-wider text-emerald-400 bg-emerald-950/60 border border-emerald-600/50 px-2 py-0.5 rounded-md">
                                 {{ ordine.get_stato_display }}
@@ -195,7 +211,9 @@
                     </div>
                 </div>
                 {% empty %}
-                <p class="text-gray-500 text-sm text-center py-4">Nessun ordine registrato.</p>
+                <p class="text-gray-500 text-sm text-center py-4">
+                    Nessun ordine registrato oggi. <a href="{% url 'storico_registro' %}" class="text-emerald-400 underline">Consulta lo storico</a>.
+                </p>
                 {% endfor %}
             </div>
 
@@ -213,13 +231,13 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-800/60">
-                        {% for ordine in ultimi_ordini %}
+                        {% for ordine in registro_ordini_oggi %}
                         <tr class="hover:bg-gray-800/40 transition">
                             <td class="p-3.5 font-black text-yellow-400">#{{ ordine.id }}</td>
                             <td class="p-3.5 font-semibold text-white">{{ ordine.nome_cliente }}</td>
                             <td class="p-3.5 capitalize text-gray-300">{{ ordine.tipo_consegna }}</td>
                             <td class="p-3.5 text-gray-400 text-xs font-medium">{{ ordine.creato_il|date:"d/m/Y H:i" }}</td>
-                            <td class="p-3.5 text-emerald-400 font-bold">€ {{ ordine.prezzo_totale }}</td>
+                            <td class="p-3.5 text-emerald-400 font-bold">€ {{ ordine.prezzo_totale|floatformat:2 }}</td>
                             <td class="p-3.5 uppercase text-xs font-extrabold">
                                 {% if ordine.stato == 'completato' %}
                                     <span class="px-2.5 py-1 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
@@ -234,7 +252,9 @@
                         </tr>
                         {% empty %}
                         <tr>
-                            <td colspan="6" class="p-4 text-center text-gray-500">Nessun ordine registrato.</td>
+                            <td colspan="6" class="p-4 text-center text-gray-500">
+                                Nessun ordine registrato oggi. <a href="{% url 'storico_registro' %}" class="text-emerald-400 underline">Consulta lo storico</a>.
+                            </td>
                         </tr>
                         {% endfor %}
                     </tbody>

@@ -1,0 +1,26 @@
+{% extends "shop/conferma_base.html" %}
+
+{% block icona %}🛵{% endblock %}
+{% block badge %}Pagamento confermato • Domicilio{% endblock %}
+
+{% block messaggio %}
+  Il tuo ordine <strong>#{{ ordine.id }}</strong> è stato preso in carico: la piastra è già calda,
+  stiamo curando ogni dettaglio e il nostro rider si prepara a portarti il gusto dritto alla porta.
+{% endblock %}
+
+{% block dettagli_extra %}
+  <div class="flex justify-between">
+    <span class="text-gray-400">Modalità:</span>
+    <span class="font-semibold">Consegna a Domicilio</span>
+  </div>
+  {% if ordine.indirizzo %}
+    <div class="flex justify-between gap-4">
+      <span class="text-gray-400">Indirizzo:</span>
+      <span class="font-semibold text-right">{{ ordine.indirizzo }}</span>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block promo %}
+  💡 <strong>Dritta da intenditori:</strong> tieni il telefono a portata di mano e prepara l'appetito — al prossimo ordine a domicilio potresti voler provare una salsa in più!
+{% endblock %}

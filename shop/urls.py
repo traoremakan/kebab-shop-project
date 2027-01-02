@@ -28,8 +28,25 @@ from .views import (
     dashboard_rider_view,
     stato_ordine_view,
     rimuovi_dal_carrello,
-    modifica_quantita_carrello
+    modifica_quantita_carrello, 
+    conferma_ordine_view, 
+    storico_ordini_view,
+    archivia_ordini_vecchi_view,
+    storico_cucina_view,
+    storico_registro_view,
+    esporta_storico_csv_view
 )
+from django.views.generic import TemplateView
+from django.http import HttpResponse
+def service_worker(request):
+    js = """
+    self.addEventListener("install", () => self.skipWaiting());
+    self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+    """
+    return HttpResponse(js.strip(), content_type="application/javascript")
+
+def favicon(request):
+    return HttpResponse(status=204)
 
 urlpatterns = [
     # -------------------------------------------------------------
@@ -38,7 +55,7 @@ urlpatterns = [
     path('ristorante/<slug:ristorante_slug>/', menu_view, name='ristorante_menu'),
     path('ristorante/<slug:ristorante_slug>/cucina/', cucina_dashboard_view, name='ristorante_cucina'),
     path('ristorante/<slug:ristorante_slug>/cucina/kds/', kds_cucina_view, name='kds_cucina'),
-    path('ristorante/<slug:ristorante_slug>/statistiche/', statistiche_ristorante_view, name='statistiche_ristorante'),
+    path('ristorante/<slug:ristorante_slug>/statistiche/', statistiche_view, name='statistiche_ristorante'),
     path('prodotto/<int:prodotto_id>/ricetta/', gestisci_ricetta_prodotto, name='gestisci_ricetta'),
 
     # -------------------------------------------------------------
@@ -86,4 +103,13 @@ urlpatterns = [
     path('pagamento/successo/<int:ordine_id>/', pagamento_successo, name='pagamento_successo'),
     path('pagamento/annullato/<int:ordine_id>/', pagamento_annullato, name='pagamento_annullato'),
     path('webhook/stripe/', stripe_webhook, name='stripe_webhook'),
+    path("ordine/<int:ordine_id>/conferma/", conferma_ordine_view, name="conferma_ordine"),
+    path("ordine/<int:ordine_id>/stato/", stato_ordine_view, name="stato_ordine"),
+    path("sw.js", service_worker, name="sw"),
+    path("favicon.ico", favicon, name="favicon"),
+    path('storico-ordini/', storico_ordini_view, name='storico_ordini'),
+    path('ordini/archivia-vecchi/', archivia_ordini_vecchi_view, name='archivia_ordini_vecchi'),
+    path('cucina/storico/', storico_cucina_view, name='storico_cucina'),
+    path('statistiche/registro-storico/', storico_registro_view, name='storico_registro'),
+    path('statistiche/registro-storico/export-csv/', esporta_storico_csv_view, name='esporta_storico_csv'),
 ]

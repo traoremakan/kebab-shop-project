@@ -79,7 +79,10 @@
                 🍕 Pizze
             </a>
             <a href="?cat=bibite" class="px-6 py-2.5 rounded-lg font-bold transition {% if categoria_selezionata == 'bibite' %}bg-yellow-500 text-gray-900 shadow-lg scale-105{% else %}bg-gray-800 text-gray-300 hover:bg-gray-700{% endif %}">
-                🥤 Bevande & Contorni
+                🥤 Bevande
+            </a>
+            <a href="?cat=contorni" class="px-6 py-2.5 rounded-lg font-bold transition {% if categoria_selezionata == 'contorni' %}bg-yellow-500 text-gray-900 shadow-lg scale-105{% else %}bg-gray-800 text-gray-300 hover:bg-gray-700{% endif %}">
+                🍟 Contorni
             </a>
         </div>
 
@@ -89,10 +92,29 @@
                 <div class="bg-gray-800 rounded-lg p-4 border border-gray-700 shadow-md flex flex-col justify-between">
                     <div>
                         {% if prodotto.immagine %}
-                            <img src="{{ prodotto.immagine.url }}" alt="{{ prodotto.nome }}" class="w-full h-40 object-cover rounded mb-3">
+                            <div class="w-full h-52 rounded mb-3 overflow-hidden border border-gray-700/70 {% if categoria_selezionata == 'bibite' %}bg-gray-900 p-2 flex items-center justify-center{% else %}bg-gray-900{% endif %}">
+                                <img
+                                    src="{{ prodotto.immagine.url }}"
+                                    alt="{{ prodotto.nome }}"
+                                    class="{% if categoria_selezionata == 'bibite' %}max-h-full w-auto object-contain rounded{% else %}w-full h-full object-cover{% endif %}"
+                                    loading="lazy"
+                                    onerror="this.parentElement.classList.add('hidden'); this.parentElement.nextElementSibling.classList.remove('hidden');"
+                                >
+                            </div>
+                            <div class="hidden w-full h-52 rounded mb-3 bg-gradient-to-br from-gray-900 to-gray-800 border border-amber-500/30 flex flex-col items-center justify-center text-center px-3">
+                                <span class="text-3xl mb-1">{% if categoria_selezionata == 'bibite' %}🥤{% elif categoria_selezionata == 'pizze' %}🍕{% else %}🥙{% endif %}</span>
+                                <span class="text-xs font-bold text-gray-200 prodotto-nome-pulito">{{ prodotto.nome }}</span>
+                                <span class="text-[11px] text-gray-400">Foto in aggiornamento</span>
+                            </div>
+                        {% else %}
+                            <div class="w-full h-52 rounded mb-3 bg-gradient-to-br from-gray-900 to-gray-800 border border-amber-500/30 flex flex-col items-center justify-center text-center px-3">
+                                <span class="text-3xl mb-1">{% if categoria_selezionata == 'bibite' %}🥤{% elif categoria_selezionata == 'pizze' %}🍕{% else %}🥙{% endif %}</span>
+                                <span class="text-xs font-bold text-gray-200 prodotto-nome-pulito">{{ prodotto.nome }}</span>
+                                <span class="text-[11px] text-gray-400">Foto in aggiornamento</span>
+                            </div>
                         {% endif %}
-                        <h3 class="font-bold text-lg text-white">{{ prodotto.nome }}</h3>
-                        <p class="text-gray-400 text-sm mt-1">{{ prodotto.descrizione }}</p>
+                        <h3 class="font-bold text-lg text-white prodotto-nome-pulito">{{ prodotto.nome }}</h3>
+                        <p class="text-gray-400 text-sm mt-1 prodotto-nome-pulito">{{ prodotto.descrizione }}</p>
                     </div>
                     <div class="mt-4 flex justify-between items-center pt-3 border-t border-gray-700">
                         <span class="text-yellow-400 font-bold text-lg">€{{ prodotto.prezzo }}</span>
@@ -115,6 +137,22 @@
         </div>
 
     </main>
+
+    <script>
+        (function () {
+            const correzioni = [
+                [/\bMarigheritta\b/gi, 'Margherita'],
+                [/\bwirstel\b/gi, 'wurstel'],
+            ];
+            document.querySelectorAll('.prodotto-nome-pulito').forEach((el) => {
+                let testo = el.textContent;
+                correzioni.forEach(([pattern, sostituto]) => {
+                    testo = testo.replace(pattern, sostituto);
+                });
+                el.textContent = testo;
+            });
+        })();
+    </script>
 
 </body>
 </html>

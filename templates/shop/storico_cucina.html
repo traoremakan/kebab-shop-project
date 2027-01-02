@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <title>Storico Cucina</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0b1020; color: #f3f4f6; margin: 0; padding: 24px; }
+    .top { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+    .btn { background: #f59e0b; color: #111827; padding: 10px 14px; border-radius: 8px; text-decoration: none; font-weight: 600; border: 0; cursor: pointer; }
+    form.filtri { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
+    input, select { padding: 9px 12px; border-radius: 8px; border: 1px solid #374151; background: #111827; color: #f9fafb; }
+    table { width: 100%; border-collapse: collapse; background: #111827; border-radius: 10px; overflow: hidden; }
+    th, td { padding: 12px; border-bottom: 1px solid #1f2937; text-align: left; font-size: 14px; }
+    th { background: #1f2937; color: #fbbf24; }
+  </style>
+</head>
+<body>
+  <div class="top">
+    <h1>Storico Comande Cucina</h1>
+    <a href="{% url 'cucina_dashboard' %}" class="btn">Torna in Cucina</a>
+  </div>
+
+  <form method="get" class="filtri">
+    <input type="text" name="q" value="{{ q }}" placeholder="Cerca #id, cliente o indirizzo">
+    <select name="stato">
+      <option value="">Tutti gli stati</option>
+      <option value="nuovo" {% if stato == 'nuovo' %}selected{% endif %}>Nuovo</option>
+      <option value="in_preparazione" {% if stato == 'in_preparazione' %}selected{% endif %}>In preparazione</option>
+      <option value="in_consegna" {% if stato == 'in_consegna' %}selected{% endif %}>In consegna</option>
+      <option value="completato" {% if stato == 'completato' %}selected{% endif %}>Completato</option>
+      <option value="annullato" {% if stato == 'annullato' %}selected{% endif %}>Annullato</option>
+    </select>
+    <input type="date" name="data" value="{{ data }}">
+    <button type="submit" class="btn">Filtra</button>
+  </form>
+
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Data / Ora</th>
+        <th>Cliente</th>
+        <th>Tipo</th>
+        <th>Stato</th>
+        <th>Rider</th>
+        <th>Totale</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for o in ordini %}
+      <tr>
+        <td>#{{ o.id }}</td>
+        <td>{{ o.creato_il|date:"d/m/Y H:i" }}</td>
+        <td>{{ o.nome_cliente|default:"-" }}</td>
+        <td>{{ o.tipo_consegna|default:"-" }}</td>
+        <td>{{ o.stato }}</td>
+        <td>{{ o.rider|default:"-" }}</td>
+        <td>€{{ o.prezzo_totale|default:"0.00" }}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="7">Nessuna comanda trovata con questi filtri.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</body>
+</html>

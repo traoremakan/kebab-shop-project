@@ -1,0 +1,26 @@
+{% extends "shop/conferma_base.html" %}
+
+{% block icona %}🍽️{% endblock %}
+{% block badge %}Pagamento confermato • Consumo al tavolo{% endblock %}
+
+{% block messaggio %}
+  Benvenuto a tavola! L'ordine <strong>#{{ ordine.id }}</strong> è già in cucina: mettiti comodo,
+  scegli la playlist o la chiacchiera e te lo portiamo noi appena esce dalla griglia.
+{% endblock %}
+
+{% block dettagli_extra %}
+  <div class="flex justify-between">
+    <span class="text-gray-400">Modalità:</span>
+    <span class="font-semibold">Consumo locale / Tavolo</span>
+  </div>
+  {% if ordine.numero_tavolo %}
+    <div class="flex justify-between">
+      <span class="text-gray-400">Tavolo:</span>
+      <span class="font-semibold">{{ ordine.numero_tavolo }}</span>
+    </div>
+  {% endif %}
+{% endblock %}
+
+{% block promo %}
+  🔥 <strong>Esperienza completa:</strong> se ti serve una forchetta, un tovagliolo o un extra, chiedi al nostro team in sala.
+{% endblock %}

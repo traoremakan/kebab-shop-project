@@ -1,0 +1,20 @@
+{% extends "shop/conferma_base.html" %}
+
+{% block icona %}🛍️{% endblock %}
+{% block badge %}Pagamento confermato • Ritiro in sede{% endblock %}
+
+{% block messaggio %}
+  Ottima mossa, <strong>{{ ordine.nome_cliente|default:"Cliente" }}</strong>! Il tuo ordine <strong>#{{ ordine.id }}</strong>
+  è in lavorazione: passa al banco quando è pronto e ti eviti la fila.
+{% endblock %}
+
+{% block dettagli_extra %}
+  <div class="flex justify-between">
+    <span class="text-gray-400">Modalità:</span>
+    <span class="font-semibold">Ritiro in sede</span>
+  </div>
+{% endblock %}
+
+{% block promo %}
+  ⚡ <strong>Zero attese:</strong> hai già pagato online, quindi al ritiro dovrai solo dire il tuo nome o il numero <strong>#{{ ordine.id }}</strong>.
+{% endblock %}
