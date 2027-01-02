@@ -999,31 +999,46 @@ def scala_magazzino_per_ordine(ordine):
         return
 
     with transaction.atomic():
-        ordine_locked = Ordine.objects.select_for_update().get(pk=ordine.pk)
+        ordine_locked = (
+            Ordine.objects.select_for_update()
+            .select_related('ristorante')
+            .get(pk=ordine.pk)
+        )
         if ordine_locked.scorte_scaricate:
             return
 
         for dettaglio in ordine_locked.articoli.select_related('prodotto').all():
             if not dettaglio.prodotto:
                 continue
-            ricette = RicettaIngrediente.objects.filter(
-                prodotto=dettaglio.prodotto
-            ).select_related('ingrediente')
 
-            for ricetta in ricette:
-                ingrediente = ricetta.ingrediente
-                totale_da_scalare = ricetta.quantita_richiesta * dettaglio.quantita
+            ricette = (
+                RicettaIngrediente.objects.filter(prodotto=dettaglio.prodotto)
+                .select_related('ingrediente')
+            )
 
-                if hasattr(ingrediente, 'quantita'):
-                    nuova_qta = max(0, ingrediente.quantita - totale_da_scalare)
-                    ingrediente.quantita = nuova_qta
-                    if nuova_qta == 0:
-                        ingrediente.disponibile = False
-                    ingrediente.save(update_fields=['quantita', 'disponibile'])
+            for riga in ricette:
+                ingrediente = riga.ingrediente
+                if (
+                    ordine_locked.ristorante_id
+                    and ingrediente.ristorante_id
+                    and ingrediente.ristorante_id != ordine_locked.ristorante_id
+                ):
+                    continue
+
+                totale_da_scalare = riga.quantita_richiesta * Decimal(dettaglio.quantita)
+                if totale_da_scalare <= Decimal('0'):
+                    continue
+
+                ingrediente_locked = Ingrediente.objects.select_for_update().get(pk=ingrediente.pk)
+                ingrediente_locked.applica_movimento(
+                    delta=-totale_da_scalare,
+                    causale='scarico_ordine',
+                    ordine=ordine_locked,
+                    note=f"Scarico per {dettaglio.quantita}x {dettaglio.prodotto.nome}",
+                )
 
         ordine_locked.scorte_scaricate = True
         ordine_locked.save(update_fields=['scorte_scaricate', 'aggiornato_il'])
-
 
 def gestisci_ricetta_prodotto(request, prodotto_id):
     prodotto = get_object_or_404(Prodotto, id=prodotto_id)

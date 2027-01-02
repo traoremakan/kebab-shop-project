@@ -1,10 +1,16 @@
-from django.db import models
+from decimal import Decimal, ROUND_HALF_UP
+
+from cloudinary.models import CloudinaryField
 from django.contrib.auth.models import User
 from django.core.validators import MinValueValidator
-from django.utils import timezone
-from cloudinary.models import CloudinaryField
+from django.db import models
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from django.utils import timezone
+
+
+def _quantize_money(valore):
+    return valore.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
 class Ristorante(models.Model):
@@ -63,14 +69,83 @@ class Ingrediente(models.Model):
         ('salsa', 'Salsa'),
         ('extra', 'Extra'),
     )
+    UNITA_SCELTA = (
+        ('g', 'Grammi (g)'),
+        ('kg', 'Chilogrammi (kg)'),
+        ('ml', 'Millilitri (ml)'),
+        ('l', 'Litri (l)'),
+        ('pz', 'Pezzi (pz)'),
+    )
 
     nome = models.CharField(max_length=100)
     tipo = models.CharField(max_length=20, choices=TIPO_SCELTA, default='verdura')
     disponibile = models.BooleanField(default=True)
     sovrapprezzo = models.DecimalField(
-        max_digits=5, decimal_places=2, default=0.00,
-        validators=[MinValueValidator(0.00)]
+        max_digits=5, decimal_places=2, default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))]
     )
+
+    # Gestione Magazzino e Food Cost (Blocco 3)
+    giacenza_attuale = models.DecimalField(
+        max_digits=10, decimal_places=3, default=Decimal('0.000'),
+        validators=[MinValueValidator(Decimal('0.000'))],
+        help_text="Quantità attualmente disponibile in magazzino"
+    )
+    unita_misura = models.CharField(
+        max_length=10, choices=UNITA_SCELTA, default='g'
+    )
+    soglia_minima = models.DecimalField(
+        max_digits=10, decimal_places=3, default=Decimal('0.000'),
+        validators=[MinValueValidator(Decimal('0.000'))],
+        help_text="Sotto questa soglia l'ingrediente entra in scorta bassa"
+    )
+    costo_unitario = models.DecimalField(
+        max_digits=10, decimal_places=4, default=Decimal('0.0000'),
+        validators=[MinValueValidator(Decimal('0.0000'))],
+        help_text="Costo per unità di misura (es. €/g, €/ml, €/pz)"
+    )
+
+    @property
+    def is_scorta_bassa(self):
+        return self.soglia_minima > Decimal('0') and self.giacenza_attuale <= self.soglia_minima
+
+    @property
+    def is_esaurito(self):
+        return self.giacenza_attuale <= Decimal('0')
+
+    @property
+    def valore_magazzino(self):
+        return _quantize_money(self.giacenza_attuale * self.costo_unitario)
+
+    def applica_movimento(self, delta, causale='rettifica', ordine=None, note=''):
+        """
+        Aggiorna giacenza_attuale (delta positivo = carico, negativo = scarico),
+        registra un MovimentoMagazzino e sincronizza la disponibilità se esaurito.
+        """
+        delta_dec = Decimal(str(delta))
+        nuova_giacenza = self.giacenza_attuale + delta_dec
+        if nuova_giacenza < Decimal('0'):
+            nuova_giacenza = Decimal('0.000')
+
+        self.giacenza_attuale = nuova_giacenza.quantize(Decimal('0.001'), rounding=ROUND_HALF_UP)
+        update_fields = ['giacenza_attuale']
+
+        if self.giacenza_attuale <= Decimal('0') and self.disponibile:
+            self.disponibile = False
+            update_fields.append('disponibile')
+
+        self.save(update_fields=update_fields)
+
+        MovimentoMagazzino.objects.create(
+            ristorante=self.ristorante,
+            ingrediente=self,
+            ordine=ordine,
+            causale=causale,
+            delta=delta_dec.quantize(Decimal('0.001'), rounding=ROUND_HALF_UP),
+            giacenza_dopo=self.giacenza_attuale,
+            costo_unitario_snapshot=self.costo_unitario,
+            note=note,
+        )
 
     def __str__(self):
         return f'{self.nome} (+€{self.sovrapprezzo})' if self.sovrapprezzo > 0 else self.nome
@@ -121,8 +196,8 @@ class OpzioneModificatore(models.Model):
     )
     nome = models.CharField(max_length=100)
     prezzo_aggiuntivo = models.DecimalField(
-        max_digits=6, decimal_places=2, default=0.00,
-        validators=[MinValueValidator(0.00)]
+        max_digits=6, decimal_places=2, default=Decimal('0.00'),
+        validators=[MinValueValidator(Decimal('0.00'))]
     )
     ingrediente = models.ForeignKey(
         Ingrediente,
@@ -148,7 +223,7 @@ class Prodotto(models.Model):
     ristorante = models.ForeignKey(Ristorante, on_delete=models.CASCADE, related_name='prodotti', null=True, blank=True)
     nome = models.CharField(max_length=200)
     descrizione = models.TextField(blank=True, null=True)
-    prezzo = models.DecimalField(max_digits=6, decimal_places=2, validators=[MinValueValidator(0.00)])
+    prezzo = models.DecimalField(max_digits=6, decimal_places=2, validators=[MinValueValidator(Decimal('0.00'))])
     categoria = models.CharField(max_length=100)
     immagine = models.ImageField(upload_to='prodotti/', blank=True, null=True)
 
@@ -161,6 +236,24 @@ class Prodotto(models.Model):
     gruppi_modificatori = models.ManyToManyField(
         GruppoModificatore, blank=True, related_name='prodotti_collegati'
     )
+
+    @property
+    def food_cost(self):
+        totale = Decimal('0.0000')
+        for riga in self.ricetta.select_related('ingrediente').all():
+            totale += riga.quantita_richiesta * riga.ingrediente.costo_unitario
+        return _quantize_money(totale)
+
+    @property
+    def food_cost_percentuale(self):
+        if not self.prezzo or self.prezzo <= Decimal('0'):
+            return Decimal('0.00')
+        perc = (self.food_cost / self.prezzo) * Decimal('100')
+        return _quantize_money(perc)
+
+    @property
+    def margine_lordo(self):
+        return _quantize_money(self.prezzo - self.food_cost)
 
     def __str__(self):
         return self.nome
@@ -200,7 +293,7 @@ class Ordine(models.Model):
     indirizzo = models.CharField(max_length=255, blank=True, null=True)
     numero_tavolo = models.CharField(max_length=20, blank=True, null=True)
 
-    prezzo_totale = models.DecimalField(max_digits=8, decimal_places=2, default=0.00)
+    prezzo_totale = models.DecimalField(max_digits=8, decimal_places=2, default=Decimal('0.00'))
     creato_il = models.DateTimeField(auto_now_add=True)
     aggiornato_il = models.DateTimeField(auto_now=True)
     stato = models.CharField(
@@ -284,7 +377,7 @@ class DettaglioOrdineModificatore(models.Model):
     dettaglio_ordine = models.ForeignKey(DettaglioOrdine, on_delete=models.CASCADE, related_name='modificatori_scelti')
     gruppo_nome = models.CharField(max_length=100)
     opzione_nome = models.CharField(max_length=100)
-    prezzo_applicato = models.DecimalField(max_digits=6, decimal_places=2, default=0.00)
+    prezzo_applicato = models.DecimalField(max_digits=6, decimal_places=2, default=Decimal('0.00'))
 
     def __str__(self):
         return f"-> {self.gruppo_nome}: {self.opzione_nome} (+€{self.prezzo_applicato})"
@@ -315,17 +408,53 @@ class RicettaIngrediente(models.Model):
         related_name='utilizzato_in'
     )
     quantita_richiesta = models.DecimalField(
-        max_digits=6,
-        decimal_places=2,
-        default=1.00,
+        max_digits=8,
+        decimal_places=3,
+        default=Decimal('1.000'),
         help_text="Quantità scalata (es. 1 per panini, 150 per grammi di carne)"
     )
 
     class Meta:
         unique_together = ('prodotto', 'ingrediente')
 
+    @property
+    def costo_riga(self):
+        return _quantize_money(self.quantita_richiesta * self.ingrediente.costo_unitario)
+
     def __str__(self):
         return f"{self.quantita_richiesta}x {self.ingrediente.nome} per {self.prodotto.nome}"
+
+
+class MovimentoMagazzino(models.Model):
+    CAUSALE_CHOICES = [
+        ('carico', 'Carico Fornitore'),
+        ('scarico_ordine', 'Scarico Ordine'),
+        ('rettifica', 'Rettifica Inventario'),
+        ('scarto', 'Scarto / Reso'),
+    ]
+
+    ristorante = models.ForeignKey(
+        Ristorante, on_delete=models.CASCADE, related_name='movimenti_magazzino', null=True, blank=True
+    )
+    ingrediente = models.ForeignKey(
+        Ingrediente, on_delete=models.CASCADE, related_name='movimenti'
+    )
+    ordine = models.ForeignKey(
+        Ordine, on_delete=models.SET_NULL, null=True, blank=True, related_name='movimenti_magazzino'
+    )
+    causale = models.CharField(max_length=20, choices=CAUSALE_CHOICES, default='rettifica')
+    delta = models.DecimalField(max_digits=10, decimal_places=3)
+    giacenza_dopo = models.DecimalField(max_digits=10, decimal_places=3)
+    costo_unitario_snapshot = models.DecimalField(max_digits=10, decimal_places=4, default=Decimal('0.0000'))
+    note = models.CharField(max_length=255, blank=True)
+    creato_il = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-creato_il', '-id']
+
+    def __str__(self):
+        segno = '+' if self.delta > 0 else ''
+        return f"{self.ingrediente.nome}: {segno}{self.delta} {self.ingrediente.unita_misura} ({self.get_causale_display()})"
 
 
 class MembroStaff(models.Model):
